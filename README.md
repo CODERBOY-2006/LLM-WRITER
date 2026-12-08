@@ -1,4 +1,4 @@
-# Grammar Fixer
+# LLM-WRITER
 
 A single-file Python tool that proofreads your text files with a local [Ollama](https://ollama.com) model or any OpenAI-compatible API. Point it at a file or a whole folder, watch the progress on each file, and choose where the corrected copies are saved.
 
@@ -7,6 +7,10 @@ You can also swap the built-in grammar prompt for your own (for example "rewrite
 - **No dependencies.** Python 3.8+ and the standard library only.
 - **Safe by default.** Originals are never touched unless you ask. Results go to `name.fixed.ext` copies.
 - **Local or hosted.** Ollama on your machine, or OpenAI, OpenRouter, Groq, LM Studio, vLLM and other OpenAI-compatible services.
+
+The current version is `LLM Writer v3.py`. `LLM Writer.py` and `LLM Writer v2.py` are earlier versions.
+
+**New in version 3:** paths with spaces work without quotes at the `grammar>` prompt, a file can be typed without its extension, and a full path that does not exist is reported as one clear message.
 
 ## Contents
 
@@ -30,7 +34,7 @@ You can also swap the built-in grammar prompt for your own (for example "rewrite
    ```
 3. Get the script and run it:
    ```bash
-   python grammar_fixer.py
+   python "LLM Writer v3.py"
    ```
 
 The program asks which provider and model to use, then waits for a file path.
@@ -46,7 +50,7 @@ Run the program with no paths and it keeps running until you close it. It asks y
 Then type a path. After the files are found it asks where to save the results.
 
 ```
-$ python grammar_fixer.py
+$ python "LLM Writer v3.py"
 Select a provider:
   1) ollama  (models running locally)
   2) openai  (OpenAI-compatible API)
@@ -76,7 +80,7 @@ Quit with `quit`, `exit`, Ctrl+C or Ctrl+D. Ctrl+C while a file is being process
 
 | Command | What it does |
 | --- | --- |
-| `<path> [<path> ...]` | Edit files or folders (quote paths that contain spaces) |
+| `<path> [<path> ...]` | Edit files or folders ([how to type paths](#typing-paths)) |
 | `folder [PATH]` | Edit every file in a folder, with progress on each ([details](#editing-a-whole-folder)) |
 | `prompt` | Choose, write, save or delete a prompt |
 | `prompt NAME` | Switch to a saved prompt |
@@ -95,23 +99,37 @@ Quit with `quit`, `exit`, Ctrl+C or Ctrl+D. Ctrl+C while a file is being process
 | `help` | Show the command list |
 | `quit` | Exit |
 
+### Typing paths
+
+At the `grammar>` prompt you can paste a single path as it is, even if it contains spaces:
+
+```
+grammar> C:\Users\you\Desktop\RAW DATASETS\folder_00000\My Article.txt
+```
+
+- **Quotes** are optional for one path. When you type several on one line, quote any that contain spaces: `"first draft.txt" "second draft.txt"`.
+- **Missing extension:** Windows often hides extensions such as `.txt`. If you include the folder and leave the extension off (`C:\docs\My Article`), the file is found as long as only one file in that folder has that name. This does not work for a bare file name, or when typing several paths.
+- **Not found:** if a full path does not exist, you see `not found:` followed by the whole line. Check the spelling and the extension.
+
 ## One-off mode
 
 Give it paths and it processes them and exits, which is handy for scripts.
 
 ```bash
-python grammar_fixer.py essay.txt                       # writes essay.fixed.txt
-python grammar_fixer.py docs/ --recursive --diff        # every .txt and .md under docs/
-python grammar_fixer.py notes.md --in-place             # overwrite, keeping notes.md.bak
-python grammar_fixer.py notes.md --dry-run --diff       # preview only, write nothing
-python grammar_fixer.py docs/ -r --output-dir fixed/    # copies go to fixed/, structure kept
-python grammar_fixer.py notes.md --model gemma3         # pick the Ollama model
-python grammar_fixer.py notes.md --prompt formal        # use a saved prompt
+python "LLM Writer v3.py" essay.txt                       # writes essay.fixed.txt
+python "LLM Writer v3.py" docs/ --recursive --diff        # every .txt and .md under docs/
+python "LLM Writer v3.py" notes.md --in-place             # overwrite, keeping notes.md.bak
+python "LLM Writer v3.py" notes.md --dry-run --diff       # preview only, write nothing
+python "LLM Writer v3.py" docs/ -r --output-dir fixed/    # copies go to fixed/, structure kept
+python "LLM Writer v3.py" notes.md --model gemma3         # pick the Ollama model
+python "LLM Writer v3.py" notes.md --prompt formal        # use a saved prompt
 ```
+
+In a terminal, always put quotes around a path that contains spaces, and type the full file name including its extension. The easier path typing above applies only to the `grammar>` prompt.
 
 Add `-I` / `--interactive` to stay running after the given paths are processed.
 
-In one-off mode, folders are scanned for `.txt` and `.md` files. Change that with `--ext`, for example `--ext .txt,.md,.rst`.
+When you give a folder as a path, here or at the `grammar>` prompt, it is scanned for `.txt` and `.md` files. Change that with `--ext`, for example `--ext .txt,.md,.rst`. To edit every file in a folder, use the [`folder` command](#editing-a-whole-folder).
 
 Exit codes: `0` success, `1` at least one file failed, `2` invalid arguments, `130` cancelled.
 
@@ -122,8 +140,8 @@ Exit codes: `0` success, `1` at least one file failed, `2` invalid arguments, `1
 Uses the local [`/api/chat`](https://docs.ollama.com/api/chat) endpoint and lists installed models with `/api/tags`.
 
 ```bash
-python grammar_fixer.py essay.txt --model llama3.2
-python grammar_fixer.py essay.txt --host http://192.168.1.20:11434   # Ollama on another machine
+python "LLM Writer v3.py" essay.txt --model llama3.2
+python "LLM Writer v3.py" essay.txt --host http://192.168.1.20:11434   # Ollama on another machine
 ```
 
 If `--model` is not given in one-off mode, `llama3.2` is used.
@@ -134,7 +152,7 @@ Use `--provider openai` with a model name. Set your key in an environment variab
 
 ```bash
 export GRAMMAR_API_KEY=sk-...        # OPENAI_API_KEY also works
-python grammar_fixer.py essay.txt --provider openai --model gpt-4o-mini
+python "LLM Writer v3.py" essay.txt --provider openai --model gpt-4o-mini
 ```
 
 Other services work by changing the base URL:
@@ -147,7 +165,7 @@ Other services work by changing the base URL:
 | LM Studio (local) | `http://localhost:1234/v1` |
 
 ```bash
-python grammar_fixer.py essay.txt -p openai -m YOUR_MODEL_NAME \
+python "LLM Writer v3.py" essay.txt -p openai -m YOUR_MODEL_NAME \
     --api-url https://api.groq.com/openai/v1
 ```
 
@@ -219,7 +237,7 @@ If you choose a file's own folder as the destination, the program saves a `.fixe
 ## Command reference
 
 ```
-python grammar_fixer.py [options] [paths ...]
+python "LLM Writer v3.py" [options] [paths ...]
 ```
 
 | Option | Description |
