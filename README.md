@@ -70,7 +70,7 @@ Where should the results be saved?
   2) overwrite the originals (a .bak copy is kept)
   3) a different folder
 Choose where to save [1]:
-[1/1] notes.md  changed -> notes.fixed.md (4 chunks, 3 edited, 6.2s)
+[1/1] notes.md  changed -> notes.fixed.md (7,412 characters, 6.2s)
 grammar> quit
 ```
 
@@ -192,7 +192,7 @@ Prompts are stored as JSON in `~/.grammar_fixer/prompts.json`. Use `--prompts-fi
 
 Things to know:
 
-- Your prompt runs on each piece of the file (about 2,000 characters) separately. That suits tone changes, translation and clean-up. An instruction like "add a title at the top" would be applied to every piece. Raise `--chunk-size` if you need longer pieces.
+- Your prompt runs once on the whole file, so instructions about the document as a whole ("add a title at the top", "summarize this") work.
 - The built-in grammar prompt rejects replies that differ much in length from the original. Custom prompts skip that check, because a summary or translation can legitimately change the length.
 - The text inside your files is treated as material to edit, never as instructions to the model.
 
@@ -209,15 +209,15 @@ Where should the results be saved?
 Prompt: formal   Model: ollama/gemma3:4b (http://localhost:11434)
 Output: new files in /home/you/fixed (folder structure kept)
 Continue? [Y/n]:
-[1/6] a.txt  [#####-----] 50%  chunk 2/4          <- updates live
-[1/6] a.txt  changed -> a.txt (4 chunks, 3 edited, 6.2s)
+[1/6] a.txt  waiting for the model... 4s          <- updates live
+[1/6] a.txt  changed -> a.txt (7,412 characters, 6.2s)
 [2/6] bin.dat  skipped (binary file)
 ...
 Finished 6/6 files in 31.4s: 4 changed, 1 unchanged, 1 skipped, 0 failed
 Results saved in /home/you/fixed
 ```
 
-- **Live progress:** on a terminal each file shows a progress bar that updates per chunk, then a final line with the result and time. When output is piped, only the final line per file is printed.
+- **Live progress:** on a terminal each file shows how long the model has been working, then a final line with the result and time. When output is piped, only the final line per file is printed.
 - **Which files:** every file in the folder, whatever its extension. It skips hidden files and folders, `.bak` files, earlier `.fixed` outputs, binary files, files that are not UTF-8 text and files over 5 MB.
 - **Confirmation:** it always shows what will happen and asks before starting. Overwriting originals defaults to No.
 - **Failures:** if three files in a row fail because the server cannot be reached, it stops instead of working through the rest. Ctrl+C cancels and prints a summary of what finished.
@@ -257,27 +257,28 @@ python "LLM Writer v3.py" [options] [paths ...]
 | `-o`, `--output-dir DIR` | Save results in this folder, keeping folder structure |
 | `-d`, `--diff` | Show what changed |
 | `-n`, `--dry-run` | Do not write any files |
-| `--chunk-size N` | Characters sent per request (default: 2000) |
-| `--timeout SECONDS` | Seconds to wait per request (default: 300) |
+| `--timeout SECONDS` | Seconds to wait per request (default: 1800) |
 
 Options you leave out in interactive mode are asked for when the program starts. For example, `--provider ollama` skips the provider question and goes straight to the model list.
 
 ## How it works
 
-1. The file is read as UTF-8 and split into chunks at paragraph breaks (long paragraphs at sentence ends).
-2. Each chunk is sent to the model with temperature 0 and an instruction to edit only that chunk.
-3. The replies are put back together in order.
+1. The file is read as UTF-8.
+2. The whole file is sent to the model in one request, with temperature 0.
+3. The reply becomes the edited file.
+
+For Ollama the context window is sized to fit the file (at least 8192 tokens), and the program asks Ollama to report an error instead of silently cutting off a long file.
 
 Along the way it:
 
 - keeps Windows (`\r\n`) line endings and a UTF-8 byte order mark if the file had them;
-- skips fenced code blocks in `.md` files, so code is never "corrected";
+- hides fenced code blocks in `.md` files behind markers, so code is never "corrected";
 - strips `<think>...</think>` blocks that reasoning models sometimes add;
-- keeps the original text for any chunk where the reply is empty, cut off, or (for the grammar prompt) very different in length, and prints a warning.
+- keeps the original file and reports it as failed if the reply is empty, cut off, has lost a code block, or (for the grammar prompt) differs too much in length.
 
 ## Limitations
 
 - Only UTF-8 text files are supported. Word documents and PDFs are not read.
 - Small local models sometimes reword sentences even when told not to. Try `--diff` or `--dry-run` on a few files first, and use a larger model if the changes are too eager.
 - Quality and speed depend entirely on the model you choose.
-- Chunks are edited independently, so the model does not see the rest of the document.
+- A file must fit in the model's context window and output limit. Long files need more memory and time, and some will be too long for a given model.
